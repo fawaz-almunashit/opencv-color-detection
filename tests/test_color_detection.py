@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
+from benchmark import score
 from color_detection import COLOR_RANGES, annotate, build_mask, find_largest_object
 
 BGR = {
@@ -49,3 +50,8 @@ def test_largest_object_wins():
     cv2.rectangle(frame, (250, 100), (369, 199), BGR["Blue"], -1)
     x, _, w, _ = annotate(frame, "Blue")
     assert (x, w) == pytest.approx((250, 120), abs=2)
+
+
+@pytest.mark.parametrize("noise", (0.1, 0.3))
+def test_noisy_images(noise):
+    assert score(noise, scenes=40) == 1

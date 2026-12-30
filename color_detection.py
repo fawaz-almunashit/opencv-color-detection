@@ -36,7 +36,10 @@ WHITE = (255, 255, 255)
 
 def build_mask(frame, color):
     """Return a clean binary mask of the pixels that match the color."""
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    # The median filter repairs wrong pixels inside the object. Without it,
+    # they leave holes that make the opening step erase the whole object.
+    smooth = cv2.medianBlur(frame, 5)
+    hsv = cv2.cvtColor(smooth, cv2.COLOR_BGR2HSV)
     mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
     for lower, upper in COLOR_RANGES[color]:
         mask |= cv2.inRange(hsv, np.array(lower), np.array(upper))
