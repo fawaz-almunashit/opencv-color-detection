@@ -16,6 +16,40 @@ Finds the largest red, green, blue or yellow object in a live camera feed and dr
 4. **Cleaning.** Morphological opening removes specks, and closing fills small holes.
 5. **Detection.** The largest contour above 800 pixels gets the bounding box.
 
+## Inside the code
+
+The detector is two functions in [`color_detection.py`](color_detection.py), so other programs can import it. The first one turns a frame into a mask, the second one finds the object:
+
+```python
+smooth = cv2.medianBlur(frame, 5)
+hsv = cv2.cvtColor(smooth, cv2.COLOR_BGR2HSV)
+mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
+for lower, upper in COLOR_RANGES[color]:
+    mask |= cv2.inRange(hsv, np.array(lower), np.array(upper))
+
+mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, KERNEL)
+return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, KERNEL)
+```
+
+**Color ranges.** OpenCV stores the hue as 0 to 179, which is half of the angle on the color wheel:
+
+| Color | Hue | Saturation | Value |
+| --- | --- | --- | --- |
+| Red | 0–10 and 170–179 | 120–255 | 70–255 |
+| Yellow | 20–35 | 100–255 | 100–255 |
+| Green | 35–85 | 70–255 | 50–255 |
+| Blue | 90–130 | 80–255 | 50–255 |
+
+**Median filter.** Each value becomes the median of the 25 values around it. Inside an area of one color, wrong pixels change the result only when they are the majority, so the filter removes them without blurring the edges.
+
+**Opening and closing** with a 5 × 5 square $`B`$. Erosion $`\ominus`$ keeps a pixel only if the whole square around it is set, and dilation $`\oplus`$ sets a pixel if any pixel of the square is set:
+
+```math
+\text{open}(M) = (M \ominus B) \oplus B, \qquad \text{close}(M) = (M \oplus B) \ominus B
+```
+
+This explains the failure that the next section measures: a single hole in the mask makes the erosion delete all 25 pixels around it. With a hole in every few pixels, nothing is left for the dilation to grow back.
+
 ## Result: detection in noisy images
 
 The first version had no noise filter. Wrong pixels left holes in the mask, and the opening step then erased the whole object. Adding the median filter raised correct detections from **58.7% to 100%** over 5,000 generated scenes.
